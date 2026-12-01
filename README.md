@@ -86,3 +86,24 @@ Docker를 지원하는 Render, Railway, Fly.io 등의 서비스에 배포할 수
 
 애플리케이션의 메모리 기반 제한은 기본적인 비용 보호 장치입니다. 공개 운영 시에는 배포 서비스나 Cloudflare의 edge rate limiting을 함께 설정하세요.
 
+### 레이트 리밋 메모리 관리
+
+`FixedWindowRateLimiter`는 클라이언트(IP)마다 최근 60초 안의 요청 시각만 보관합니다.
+
+- 60초 동안 요청이 없던 키는 정리 주기(기본 60초)마다 제거됩니다. 매 요청에서 전체 키를 훑지 않고, 마지막 요청이 빠른 순서로 정렬된 키 목록의 앞에서부터 걷어냅니다.
+- 보관 키 수는 `RATE_LIMIT_MAX_KEYS`(기본 10,000)를 넘지 않습니다. 한 창 안에 그보다 많은 IP가 들어오면 가장 오래 활동이 없던 키부터 잊히고, 그 IP는 새 창으로 다시 계산됩니다(해당 IP의 제한이 잠시 느슨해질 수 있음).
+- 카운터는 프로세스 로컬 메모리에 있으므로 워커마다 독립적으로 동작합니다. 위 상한에 닿기 전에 트래픽을 걸러 줄 수 있도록 공개 운영 시에는 배포 서비스나 Cloudflare의 edge rate limiting을 함께 두세요.
+
+## 프런트엔드 연결
+
+배포 URL이 `https://portfolio-rag.example.com`이라면 GitHub Pages의 챗봇이 다음 요청을 보내도록 설정합니다.
+
+```javascript
+fetch("https://portfolio-rag.example.com/v1/chat", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ message: question })
+});
+```
+
+백엔드 배포가 완료되기 전까지는 현재 GitHub Pages의 클라이언트 검색 모드를 유지하는 것이 안전합니다.
