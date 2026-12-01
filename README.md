@@ -80,10 +80,19 @@ curl -X POST http://localhost:8000/admin/reindex \
 - `ALLOWED_ORIGINS`: 쉼표로 구분한 CORS 허용 출처
 - `ADMIN_TOKEN`: 재인덱싱 엔드포인트 보호 토큰
 - `REQUEST_LIMIT_PER_MINUTE`: IP당 분당 질문 수
+- `RATE_LIMIT_MAX_KEYS`: 레이트 리밋이 메모리에 보관하는 최대 클라이언트 키 수 (기본 10000)
 
 Docker를 지원하는 Render, Railway, Fly.io 등의 서비스에 배포할 수 있습니다. 배포 환경에는 `.env` 파일 대신 서비스의 secret/environment 설정을 사용하세요.
 
 애플리케이션의 메모리 기반 제한은 기본적인 비용 보호 장치입니다. 공개 운영 시에는 배포 서비스나 Cloudflare의 edge rate limiting을 함께 설정하세요.
+
+### 레이트 리밋 메모리 관리
+
+`FixedWindowRateLimiter`는 클라이언트(IP)마다 최근 60초 안의 요청 시각만 보관합니다.
+
+- 60초 동안 요청이 없던 키는 정리 주기(기본 60초)마다 제거됩니다. 매 요청에서 전체 키를 훑지 않고, 마지막 요청이 빠른 순서로 정렬된 키 목록의 앞에서부터 걷어냅니다.
+- 보관 키 수는 `RATE_LIMIT_MAX_KEYS`(기본 10,000)를 넘지 않습니다. 한 창 안에 그보다 많은 IP가 들어오면 가장 오래 활동이 없던 키부터 잊히고, 그 IP는 새 창으로 다시 계산됩니다(해당 IP의 제한이 잠시 느슨해질 수 있음).
+- 카운터는 프로세스 로컬 메모리에 있으므로 워커마다 독립적으로 동작합니다. 위 상한에 닿기 전에 트래픽을 걸러 줄 수 있도록 공개 운영 시에는 배포 서비스나 Cloudflare의 edge rate limiting을 함께 두세요.
 
 ## 프런트엔드 연결
 

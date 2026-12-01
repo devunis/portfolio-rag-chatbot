@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     admin_token: str | None = None
     index_on_startup: bool = True
     request_limit_per_minute: int = Field(default=20, ge=1, le=300)
+    rate_limit_max_keys: int = Field(default=10_000, ge=100, le=1_000_000)
     max_question_length: int = Field(default=500, ge=20, le=2000)
     retrieval_limit: int = Field(default=4, ge=1, le=8)
 

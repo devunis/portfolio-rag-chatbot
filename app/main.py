@@ -15,7 +15,10 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 logger = logging.getLogger(__name__)
 settings = get_settings()
 rag = RagService(settings)
-limiter = FixedWindowRateLimiter(settings.request_limit_per_minute)
+limiter = FixedWindowRateLimiter(
+    settings.request_limit_per_minute,
+    max_keys=settings.rate_limit_max_keys,
+)
 
 
 @asynccontextmanager
