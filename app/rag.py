@@ -35,7 +35,9 @@ class RagService:
     async def ensure_index(self) -> None:
         if self.indexed:
             return
-        await self.reindex()
+        async with self._index_lock:
+            if not self.indexed:
+                await self._reindex_locked()
 
     async def _embed(self, texts: list[str]) -> list[list[float]]:
         if not self.client or not texts:
@@ -54,26 +56,29 @@ class RagService:
 
     async def reindex(self) -> ReindexResponse:
         async with self._index_lock:
-            documents = await self.loader.load()
-            chunks = build_chunks(documents)
-            if not chunks:
-                raise ValueError("No usable content was found in the source index")
+            return await self._reindex_locked()
 
-            vectors: list[list[float]] = []
-            if self.client:
-                try:
-                    vectors = await self._embed([chunk.text for chunk in chunks])
-                except Exception:
-                    logger.exception("Embedding index failed; using lexical retrieval")
+    async def _reindex_locked(self) -> ReindexResponse:
+        documents = await self.loader.load()
+        chunks = build_chunks(documents)
+        if not chunks:
+            raise ValueError("No usable content was found in the source index")
 
-            self.retriever.replace(chunks, vectors)
-            self.document_count = len(documents)
-            return ReindexResponse(
-                indexed=True,
-                documents=len(documents),
-                chunks=len(chunks),
-                semantic_search=self.retriever.semantic,
-            )
+        vectors: list[list[float]] = []
+        if self.client:
+            try:
+                vectors = await self._embed([chunk.text for chunk in chunks])
+            except Exception:
+                logger.exception("Embedding index failed; using lexical retrieval")
+
+        self.retriever.replace(chunks, vectors)
+        self.document_count = len(documents)
+        return ReindexResponse(
+            indexed=True,
+            documents=len(documents),
+            chunks=len(chunks),
+            semantic_search=self.retriever.semantic,
+        )
 
     async def _retrieve(self, question: str) -> list[SearchResult]:
         query_vector: list[float] | None = None
